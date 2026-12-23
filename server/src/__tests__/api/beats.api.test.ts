@@ -21,7 +21,7 @@ const sampleBeat: Beat = {
     bpm: 160,
     price: 29.99,
     audio: '/assets/beats/mp3/test.mp3',
-    cover: '/assets/images/skimask.png',
+    cover: '/assets/images/skimask.webp',
 };
 
 const emptySearchParams: SearchParams = {
@@ -54,7 +54,7 @@ describe('GET /api/beats', () => {
 
         expect(res.status).toBe(200);
         expect(res.body).toEqual([]);
-        expect(getBeats).toHaveBeenCalledWith(emptySearchParams);
+        expect(getBeats).toHaveBeenCalledWith(emptySearchParams, false);
     });
 
     it('returns 200 and beat list from the service', async () => {
@@ -124,6 +124,12 @@ describe('GET /api/beats', () => {
         expect(params.bpmValues).toContain(160);
         expect(params.bpmValues).not.toContain(140);
         expect(params.queryTokens).not.toContain('ignored');
+    });
+
+    it('passes includePeaks=true when ?peaks=true', async () => {
+        await request(createApp()).get('/api/beats').query({ peaks: 'true' });
+
+        expect(getBeats).toHaveBeenCalledWith(emptySearchParams, true);
     });
 
     it('returns 500 when getBeats throws', async () => {

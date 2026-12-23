@@ -18,10 +18,12 @@ import { logError, logInfo } from '@/utils/logger.js';
  * - bpmMax: Maximum BPM for range (e.g., "170")
  * - key: Musical key (e.g., "C#min", "A maj")
  * - search: Keyword search in title (e.g., "pierre")
+ * - peaks: "true" | "1" | "yes" — include waveform peaks + duration (store UI)
 */
 export async function getBeatsHandler(req: Request, res: Response): Promise<void> {
     try {
-        const { q, bpm, bpmMin, bpmMax, key, search } = req.query;
+        const { q, bpm, bpmMin, bpmMax, key, search, peaks } = req.query;
+        const includePeaks: boolean = peaks === 'true' || peaks === '1' || peaks === 'yes';
 
         let searchParams: SearchParams = {
             bpmRanges: [],
@@ -65,13 +67,14 @@ export async function getBeatsHandler(req: Request, res: Response): Promise<void
             }
         }
 
-        const beats: Beat[] = await getBeats(searchParams);
+        const beats: Beat[] = await getBeats(searchParams, includePeaks);
         logInfo(
             'beatsController.getBeatsHandler',
             'Beats requested',
             {
                 ip: req.ip,
                 count: beats.length,
+                includePeaks,
                 q: typeof q === 'string' ? q : undefined,
                 bpm: typeof bpm === 'string' ? bpm : undefined,
                 bpmMin: typeof bpmMin === 'string' ? bpmMin : undefined,
