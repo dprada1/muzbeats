@@ -30,6 +30,8 @@ export const BeatSchema = z.object({
     price: z.number().nonnegative(),
     audio: z.string().min(1), // Can be full URL or relative path
     cover: z.string().min(1), // Can be full URL or relative path
+    peaks: z.array(z.array(z.number())).min(1).max(2).optional(),
+    duration: z.number().positive().optional(),
 });
 
 /**

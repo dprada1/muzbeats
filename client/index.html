@@ -14,7 +14,7 @@
           * Production: Removes 'unsafe-inline' for better security (automatically via vite.config.ts plugin)
           * Always includes 'unsafe-eval' (PayPal SDK requires it)
       - style-src: Always includes 'unsafe-inline' (needed for PayPal buttons and Tailwind CSS)
-      - img-src: Allow self, data URIs (for icons), R2 CDN (if configured), and PayPal
+      - img-src: Allow self, data URIs, blob URLs (cover LRU object URLs), R2 CDN, and PayPal
       - media-src: Allow self, blob URIs (for WaveSurfer audio processing), and data URIs
       - connect-src: Allow self (API calls), PayPal API endpoints, R2 CDN
       - font-src: Allow self and data URIs (for icon fonts)
@@ -41,7 +41,8 @@
           https://www.sandbox.paypal.com 
           'unsafe-inline';
         img-src 'self' 
-          data: 
+          data:
+          blob: 
           https://www.paypal.com 
           https://www.sandbox.paypal.com
           https://www.paypalobjects.com

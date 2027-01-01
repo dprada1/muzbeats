@@ -14,7 +14,7 @@ type Args = {
 function parseArgs(argv: string[]): Args {
     const out: Args = {
         apply: false,
-        prefix: '/assets/images/covers', // Flat structure (no "used" folder) to match R2
+        prefix: '/assets/images/covers_cardfit',
         ext: 'webp',
         onlyMissing: false,
     };
@@ -35,15 +35,15 @@ Usage:
 
 Defaults:
   --dry-run
-  --prefix /assets/images/covers
+  --prefix /assets/images/covers_cardfit
   --ext webp
 
 What it does:
-  Sets cover_path = "<prefix>/<beat_id>.<ext>" (e.g. /assets/images/covers/3b3f...-....webp)
+  Sets cover_path = "<prefix>/<beat_id>.<ext>" (e.g. /assets/images/covers_cardfit/<id>.webp)
 
 Notes:
-  - This only updates the database. You must upload the corresponding images to the public R2 bucket:
-      images/covers/<beat_id>.<ext>
+  - Original full-res files stay in images/covers/. Store thumbs are covers_cardfit/.
+  - Upload thumbs to R2 at: images/covers_cardfit/<beat_id>.<ext>
 `);
             process.exit(0);
         }

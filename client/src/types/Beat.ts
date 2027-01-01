@@ -6,4 +6,6 @@ export type Beat = {
     price: number;
     audio: string;
     cover: string;
+    peaks?: number[][];
+    duration?: number;
 };

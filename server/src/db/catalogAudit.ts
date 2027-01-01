@@ -53,7 +53,7 @@ const LOCAL_MP3_DIR: string = path.join(PUBLIC_ROOT, 'assets/beats/mp3');
 const LOCAL_WAV_DIR: string = path.join(PRIVATE_ROOT, 'beats/wav');
 
 /** Soft fallback cover used when `cover_path` is null/empty in the DB. */
-const DEFAULT_COVER = '/assets/images/skimask.png';
+const DEFAULT_COVER = '/assets/images/skimask.webp';
 
 /** Same bounds as `beats.bpm` CHECK in `schema.sql` (and filename audit). */
 const BPM_MIN_EXCLUSIVE = 0;
@@ -270,7 +270,10 @@ async function probePublicR2Object(assetPath: string): Promise<ObjectProbe> {
  * (basename without extension) does not equal `beatId`.
  */
 function hasCoverIDMismatch(beatId: string, coverPath: string): boolean {
-    if (!coverPath.includes('/assets/images/covers/')) {
+    if (
+        !coverPath.includes('/assets/images/covers_cardfit/')
+        && !coverPath.includes('/assets/images/covers/')
+    ) {
         return false;
     }
     const base: string = path.basename(coverPath);

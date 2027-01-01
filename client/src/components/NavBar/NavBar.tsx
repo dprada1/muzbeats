@@ -16,10 +16,10 @@ export default function Navbar() {
     // Fallback to local public folder if R2 fails
     const r2Url = getR2PublicUrl();
     const logoUrl = logoError
-        ? '/skimask.png' // Fallback to local if R2 fails
+        ? '/skimask.webp' // Fallback to local if R2 fails
         : r2Url
-            ? `${r2Url}/images/skimask.png` // R2 CDN (preferred) - R2 structure: images/skimask.png
-            : '/skimask.png'; // Local fallback if R2 not configured
+            ? `${r2Url}/images/skimask.webp` // R2 CDN (preferred) - R2 structure: images/skimask.webp
+            : '/skimask.webp'; // Local fallback if R2 not configured
 
     return (
         <nav
@@ -58,7 +58,7 @@ export default function Navbar() {
                     <Link to="/store/cart" className="relative inline-flex no-ring hover:text-brand-yellow transition-colors">
                         <FaCartShopping size={20}/>
                         {qty > 0 && (
-                            <span className="absolute -top-1 -right-2 min-w-[18px] px-1 text-[11px] leading-4
+                            <span className="absolute -top-1 -right-2 min-w-4.5 px-1 text-[11px] leading-4
                                             rounded-full bg-red-600 text-white font-bold text-center">
                                 {qty > 9 ? '9+' : qty}
                             </span>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useCoverCache } from '@/context/CoverCache';
 
-/** Soft fallback when a beat cover 404s — same asset used across store cards and player bar. */
-export const FALLBACK_COVER = '/assets/images/skimask.png';
+export const FALLBACK_COVER = '/assets/images/skimask.webp';
 
 type BeatCoverImageProps = {
     src: string | null | undefined;
@@ -9,26 +9,47 @@ type BeatCoverImageProps = {
     className?: string;
 };
 
+function isObjectUrl(url: string): boolean {
+    return url.startsWith('blob:') || url.startsWith('data:');
+}
+
 /**
- * Cover image that swaps to skimask on load failure so BeatCard and PlayerBar stay in sync.
+ * Cover image that loads through the bounded cover blob cache, then falls back
+ * to skimask on failure. The network URL is never assigned to <img src>.
  */
 export default function BeatCoverImage({ src, alt, className = '' }: BeatCoverImageProps) {
     const resolvedSrc = src && src.length > 0 ? src : FALLBACK_COVER;
-    const [coverSrc, setCoverSrc] = useState<string>(resolvedSrc);
+    const { getCoverObjectUrl } = useCoverCache();
+    const [coverSrc, setCoverSrc] = useState<string | null>(null);
 
     useEffect(() => {
-        setCoverSrc(resolvedSrc);
-    }, [resolvedSrc]);
+        let cancelled = false;
+        setCoverSrc(null);
+
+        const apply = (objectUrl: string) => {
+            if (!cancelled && isObjectUrl(objectUrl)) setCoverSrc(objectUrl);
+        };
+
+        getCoverObjectUrl(resolvedSrc)
+            .then(apply)
+            .catch(() => {
+                if (cancelled) return;
+                if (resolvedSrc === FALLBACK_COVER) return;
+                getCoverObjectUrl(FALLBACK_COVER).then(apply).catch(() => {
+                    /* skimask fetch failed; leave empty rather than set a network URL */
+                });
+            });
+        return () => { cancelled = true; };
+    }, [resolvedSrc, getCoverObjectUrl]);
+
+    if (!coverSrc) {
+        return <div className={className} aria-hidden="true" />;
+    }
 
     return (
         <img
             src={coverSrc}
             alt={alt}
-            onError={() => {
-                if (coverSrc !== FALLBACK_COVER) {
-                    setCoverSrc(FALLBACK_COVER);
-                }
-            }}
             className={className}
         />
     );
