@@ -48,6 +48,12 @@ export function CoverCacheProvider({ children }: { children: ReactNode }) {
             try {
                 const response: Response = await fetch(src, { cache: 'no-store' });
                 if (!response.ok) throw new Error(`Cover fetch failed: ${response.status}`);
+                const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                // Pages returns 200 text/html for unknown paths. Caching that blob
+                // would paint a broken cover and skip the skimask fallback.
+                if (contentType && !contentType.startsWith('image/')) {
+                    throw new Error(`Cover fetch failed: not an image (${contentType})`);
+                }
                 const blob: Blob = await response.blob();
                 const blobUrl: string = URL.createObjectURL(blob);
 
