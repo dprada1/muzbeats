@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { getFallbackCoverUrl } from '@/api/api';
 import { useCoverCache } from '@/context/CoverCache';
 
-export const FALLBACK_COVER = '/assets/images/skimask.webp';
+export const FALLBACK_COVER = getFallbackCoverUrl();
 
 type BeatCoverImageProps = {
     src: string | null | undefined;
