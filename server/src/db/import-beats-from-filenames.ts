@@ -18,7 +18,7 @@
  * Options:
  *   --dir <path>          Directory containing mp3s (default: public/assets/beats/mp3)
  *   --price <number>      Default price (default: 19.99)
- *   --cover <path>        Default cover_path (default: /assets/images/skimask.png)
+ *   --cover <path>        Default cover_path (default: /assets/images/skimask.webp)
  *   --apply               Perform DB inserts (default: dry-run)
  *   --limit <n>           Limit number of files processed
  */
@@ -55,7 +55,7 @@ function parseArgs(argv: string[]) {
     } = {
         dir: path.join(__dirname, '../../public/assets/beats/mp3'),
         price: 19.99,
-        cover: '/assets/images/skimask.png',
+        cover: '/assets/images/skimask.webp',
         apply: false,
         limit: 0,
         sample: 12,

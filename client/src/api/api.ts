@@ -56,7 +56,7 @@ export function getAssetUrl(): string {
 
 /**
  * Build a full asset URL from a path
- * @param path - Asset path (e.g., '/assets/images/skimask.png' or 'assets/beats/mp3/beat.mp3')
+ * @param path - Asset path (e.g., '/assets/images/skimask.webp' or 'assets/beats/mp3/beat.mp3')
  *               Can also be a full URL (e.g., 'https://r2.dev/beats/mp3/beat.mp3') from R2
  * @returns Full URL to the asset
  */

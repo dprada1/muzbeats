@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
+import { useWindowVirtualizer, type ReactVirtualizer } from "@tanstack/react-virtual";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import LazyBeatCardStore from "@/components/beatcards/store/LazyBeatCardStore";
 import type { Beat } from "@/types/Beat";
@@ -12,6 +13,14 @@ import { apiUrl, transformBeatsAssets } from "@/api/api";
 import { validatedFetch, BeatSchema, z, type Beat as ValidatedBeat } from "@/api/apiValidation";
 import { truncateForDisplay } from "@/validation/validation";
 import { deduplicateRequest } from "@/utils/rateLimiting";
+import { type JSX, type RefObject } from 'react';
+
+/** Approximate store card height (matches BeatCardStoreSkeleton) + list gap. */
+function estimateStoreRowSize(isMobile: boolean): number {
+    const cardHeight = isMobile ? 156 : 187;
+    const gap = isMobile ? 12 : 16; // gap-3 / gap-4
+    return cardHeight + gap;
+}
 
 export default function StorePage() {
     const [beats, setBeats] = useState<Beat[]>([]);
@@ -19,24 +28,44 @@ export default function StorePage() {
     const [error, setError] = useState<string | null>(null);
     const { searchQuery, setBeats: setVisibleBeats } = useSearch();
     const isMobile = useIsMobile();
-    
+    const listRef = useRef<HTMLDivElement>(null);
+    const [scrollMargin, setScrollMargin] = useState(0);
+
     // Request cancellation for rate limiting
     // Store the current abort controller so we can cancel it when a new request starts
-    const requestCancellerRef = useRef<{ controller: AbortController | null }>({ controller: null });
+    const requestCancellerRef: RefObject<{ controller: AbortController | null; }> = useRef<{ controller: AbortController | null }>({ controller: null });
+
+    const showVirtualList: boolean = !error && beats.length > 0;
+
+    useLayoutEffect(() => {
+        if (!listRef.current) return;
+        setScrollMargin(listRef.current.offsetTop);
+    }, [searchQuery, isLoading, error, beats.length]);
+
+    const rowVirtualizer: ReactVirtualizer<Window, Element> = useWindowVirtualizer({
+        count: showVirtualList ? beats.length : 0,
+        estimateSize: () => estimateStoreRowSize(isMobile),
+        overscan: 3,
+        scrollMargin,
+        getItemKey: (index) => beats[index]?.id ?? index,
+    });
 
     useEffect(() => {
         setIsLoading(true);
         setError(null); // Clear previous errors
         NProgress.start();
         
-        const url = searchQuery.trim() 
-            ? apiUrl(`/api/beats?q=${encodeURIComponent(searchQuery.trim())}`)
-            : apiUrl('/api/beats');
+        const beatsQuery: URLSearchParams = new URLSearchParams();
+        if (searchQuery.trim()) {
+            beatsQuery.set('q', searchQuery.trim());
+        }
+        beatsQuery.set('peaks', 'true');
+        const url: string = apiUrl(`/api/beats?${beatsQuery.toString()}`);
 
         // Create abort controller for this specific request
-        const abortController = new AbortController();
+        const abortController: AbortController = new AbortController();
         // Track if this specific request was cancelled
-        let isCancelled = false;
+        let isCancelled: boolean = false;
         
         // Cancel previous request if it exists
         if (requestCancellerRef.current.controller) {
@@ -115,7 +144,7 @@ export default function StorePage() {
     // Truncate search query for display (keep full query for API calls)
     // Show full query in tooltip if truncated
     // Use responsive truncation: shorter on mobile, longer on desktop
-    const getSubtitle = () => {
+    const getSubtitle : () => string | JSX.Element = () => {
         if (isLoading) return "Loading...";
         
         // Show error message if server connection failed
@@ -153,7 +182,7 @@ export default function StorePage() {
         );
     };
     
-    const subtitle = getSubtitle();
+    const subtitle: string | JSX.Element = getSubtitle();
 
     return (
         <div className="pt-12 flex flex-col gap-2 sm:gap-6 max-w-3xl mx-auto">
@@ -168,18 +197,39 @@ export default function StorePage() {
                 </div>
             )}
 
-            <div className="flex flex-col gap-3 sm:gap-4">
-                <SkeletonTheme baseColor="#1e1e1e" highlightColor="#2c2c2c">
-                    {isLoading && beats.length === 0 && !error
-                        ? Array.from({ length: 8 }).map((_, i) => <BeatCardStoreSkeleton key={i} />)
-                        : !error && beats.map((beat: Beat) => (
-                            <LazyBeatCardStore 
-                                key={beat.id} 
-                                beat={beat}
-                            />
+            <SkeletonTheme baseColor="#1e1e1e" highlightColor="#2c2c2c">
+                {isLoading && beats.length === 0 && !error ? (
+                    <div className="flex flex-col gap-3 sm:gap-4">
+                        {Array.from({ length: 8 }).map((_, i) => (
+                            <BeatCardStoreSkeleton key={i} />
                         ))}
-                </SkeletonTheme>
-            </div>
+                    </div>
+                ) : showVirtualList ? (
+                    <div
+                        ref={listRef}
+                        className="relative w-full"
+                        style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+                    >
+                        {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                            const beat: Beat = beats[virtualRow.index];
+                            if (!beat) return null;
+                            return (
+                                <div
+                                    key={virtualRow.key}
+                                    data-index={virtualRow.index}
+                                    ref={rowVirtualizer.measureElement}
+                                    className="absolute top-0 left-0 w-full pb-3 sm:pb-4"
+                                    style={{
+                                        transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                                    }}
+                                >
+                                    <LazyBeatCardStore beat={beat} />
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : null}
+            </SkeletonTheme>
         </div>
     );
 }

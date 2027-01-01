@@ -22,7 +22,7 @@ export interface UseWaveformResult {
  * Orchestrates the Waveform component by composing focused internal hooks.
  *
  * Hooks (why each exists):
- * - WS init/reuse + restore: creates WaveSurfer when visible, reuses cached AudioBuffer, and restores playhead.
+ * - WS init/reuse + restore: creates WaveSurfer when visible, redraws from cached peaks, and restores playhead.
  * - Sync with <audio>: mirrors the global <audio> time into the visual cursor and caches the resume position.
  * - Interaction to seek/start: clicking/dragging the waveform seeks the global player (and starts if inactive).
  * - Resize sync: handled by breakpoint-driven remount via layoutKey (no separate redraw hook needed).
@@ -36,7 +36,7 @@ export interface UseWaveformResult {
  */
 export default function useWaveform(beat: Beat, isVisible: boolean = true): UseWaveformResult {
     const { audio, currentBeat, play } = usePlayer();
-    const { buffers, cacheAudioBuffer, positions, saveResumePosition } = useWaveformCache();
+    const { getWaveform, cacheWaveform, positions, saveResumePosition } = useWaveformCache();
 
     const wrapperRef = useRef<HTMLDivElement | null>(null);
     const [startTime, setTime] = useState(0);
@@ -65,9 +65,9 @@ export default function useWaveform(beat: Beat, isVisible: boolean = true): UseW
         beat,
         isCurrentBeatInPlayer,
         audio: audio ?? null,
-        buffers,
+        getWaveform,
         positions,
-        cacheAudioBuffer,
+        cacheWaveform,
         onSettled: (result) => {
             setDur(result.duration);
             setTime(result.time);

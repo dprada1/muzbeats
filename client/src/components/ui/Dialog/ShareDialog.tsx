@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
     FiX,
     FiMessageSquare,
@@ -8,6 +9,9 @@ import {
     FiLink,
 } from 'react-icons/fi';
 import { MdContentCopy } from 'react-icons/md';
+
+const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export interface ShareDialogProps {
     url: string;
@@ -21,21 +25,65 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
     onClose,
 }) => {
     const [copied, setCopied] = useState(false);
+    const panelRef = useRef<HTMLDivElement>(null);
 
-    // Close on Esc
+    // Close on Esc, keep Tab inside the dialog, restore focus on close
     useEffect(() => {
-        const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+        const previouslyFocused = document.activeElement as HTMLElement | null;
+        panelRef.current?.focus();
+
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                onClose();
+                return;
+            }
+            if (e.key !== 'Tab') return;
+
+            const panel = panelRef.current;
+            if (!panel) return;
+
+            const focusable = Array.from(
+                panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+            ).filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
+
+            if (focusable.length === 0) {
+                e.preventDefault();
+                panel.focus();
+                return;
+            }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const active = document.activeElement;
+
+            if (e.shiftKey) {
+                if (active === first || !panel.contains(active)) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else if (active === last || !panel.contains(active)) {
+                e.preventDefault();
+                first.focus();
+            }
+        };
+
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            previouslyFocused?.focus();
+        };
     }, [onClose]);
 
-    // Disable background scrolling when dialog box is open
+    // Disable background scrolling / interaction while the dialog is open
     useEffect(() => {
         const html = document.documentElement;
-        const prev = html.style.overflow;
+        const root = document.getElementById('root');
+        const prevOverflow = html.style.overflow;
         html.style.overflow = 'hidden';
+        root?.setAttribute('inert', '');
         return () => {
-            html.style.overflow = prev;
+            html.style.overflow = prevOverflow;
+            root?.removeAttribute('inert');
         };
     }, []);
 
@@ -78,22 +126,31 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
         },
     ];
 
-    return (
+    // Portal to <body> so `position: fixed` is not trapped by virtualized
+    // row transforms (`translateY`) or the beat card's `overflow-hidden`.
+    return createPortal(
         <div
-            className="fixed inset-0 bg-black/60 flex items-center
-                        justify-center z-50 p-4 sm:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-dialog-title"
+            className="fixed inset-0 z-[100] flex items-center
+                        justify-center p-4 sm:p-6"
             onClick={onClose}
         >
+            <div className="absolute inset-0 bg-black/60" />
             <div
-                className="bg-card-bg bg-opacity-95 rounded-lg p-4
+                ref={panelRef}
+                tabIndex={-1}
+                className="relative bg-card-bg bg-opacity-95 rounded-lg p-4
                             sm:p-6 w-full max-w-sm sm:max-w-md md:max-w-lg
-                            relative text-gray-100 max-h-[85vh]
-                            overflow-y-auto border border-white/10"
+                            text-gray-100 max-h-[85vh]
+                            overflow-y-auto border border-white/10
+                            focus:outline-none"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
                 <div className="flex justify-between items-center mb-3">
-                    <h2 className="text-lg font-semibold">Share with</h2>
+                    <h2 id="share-dialog-title" className="text-lg font-semibold">Share with</h2>
                     <button
                         onClick={onClose}
                         className="p-1 text-gray-400 hover:text-white
@@ -150,6 +207,7 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };

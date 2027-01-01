@@ -8,7 +8,7 @@ type InteractionParams = {
     audio: HTMLAudioElement | null;
     isCurrentBeatInPlayer: boolean;
     beat: Beat;
-    play: (beat: Beat) => void;
+    play: (beat: Beat, startTime?: number) => void;
     saveResumePosition: (id: string, t: number) => void;
     getDur: () => number; // accessor to compute seconds from progress if needed
 };
@@ -33,9 +33,7 @@ export function useWaveSurferInteraction({
             saveResumePosition(beat.id, sec); // keep resume point fresh
 
             if (!isCurrentBeatInPlayer) {
-                // Start this beat, then jump to the chosen second
-                play(beat);
-                try { audio.currentTime = sec; } catch { /* ignore */ }
+                play(beat, sec);
                 return;
             }
             // already active: just seek (and resume if paused)
@@ -43,27 +41,17 @@ export function useWaveSurferInteraction({
             if (audio.paused) audio.play().catch(() => null);
         };
 
-        // Some WS builds emit 'interaction' with no args: read seconds from WS
-        const onInteraction = () => {
-            const s = (ws as any).getCurrentTime?.() ?? 0;
-            const sec = Number.isFinite(s) && s >= 0 ? s : 0;
-            startOrSeek(sec);
-        };
-
-        // Some emit 'seek' with a progress ratio (0..1): convert to seconds
-        const onSeek = (progress: number) => {
+        const onClick = (relativeX: number) => {
             const d = getDur();
-            if (!Number.isFinite(progress) || !Number.isFinite(d) || d <= 0) return;
-            const sec = Math.min(d, Math.max(0, progress * d));
+            if (!Number.isFinite(relativeX) || !Number.isFinite(d) || d <= 0) return;
+            const sec = Math.min(d, Math.max(0, relativeX * d));
             startOrSeek(sec);
         };
 
-        (ws as any).on?.('interaction', onInteraction);
-        (ws as any).on?.('seek', onSeek);
+        ws.on('click', onClick);
 
         return () => {
-            (ws as any).un?.('interaction', onInteraction);
-            (ws as any).un?.('seek', onSeek);
+            ws.un('click', onClick);
         };
     }, [wsRef, audio, isCurrentBeatInPlayer, beat, play, saveResumePosition, getDur]);
 }

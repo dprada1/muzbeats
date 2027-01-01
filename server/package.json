@@ -28,6 +28,8 @@
     "audit-catalog:local": "tsx src/db/audit-catalog.ts --local-only",
     "audit-catalog:r2": "tsx src/db/audit-catalog.ts --r2",
     "audit-catalog:both": "tsx src/db/audit-catalog.ts --both",
+    "generate-peaks": "tsx src/db/generate-waveform-peaks.ts",
+    "make-covers-cardfit": "python3 scripts/make-covers-cardfit.py",
     "test": "vitest --ui --coverage",
     "test:run": "vitest run --coverage",
     "create-test-download": "tsx src/__tests__/webhook/create-test-download.ts"
