@@ -6,6 +6,7 @@ import type { Beat } from '@/types/Beat';
 export interface PlayerBarContextType {
     currentBeat: Beat | null;
     isPlaying: boolean;
+    isLoading: boolean;
     togglePlay: () => void;
     isLoop: boolean;
     toggleLoop: () => void;
@@ -33,7 +34,7 @@ export interface PlayerBarContextType {
  * - context‐aware disabling  
  */
 export default function usePlayerBar(): PlayerBarContextType {
-    const { currentBeat, isPlaying, toggle, isLoop, toggleLoop, play, audio } = usePlayer();
+    const { currentBeat, isPlaying, loadingBeatId, toggle, isLoop, toggleLoop, play, audio } = usePlayer();
     const { beats } = useSearch();
 
     const [currentTime, setCurrentTime] = useState(0);
@@ -103,6 +104,7 @@ export default function usePlayerBar(): PlayerBarContextType {
     return {
         currentBeat,
         isPlaying,
+        isLoading: Boolean(currentBeat && loadingBeatId === currentBeat.id),
         togglePlay: toggle,
         isLoop,
         toggleLoop,
