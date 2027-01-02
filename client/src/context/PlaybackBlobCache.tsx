@@ -23,12 +23,15 @@ function touch(order: string[], id: string): void {
 type PlaybackBlobCache = {
     /** Object URL for this audio URL, fetching with cache: 'no-store' on miss. */
     getPlaybackObjectUrl: (audioUrl: string) => Promise<string>;
+    /** Cached object URL if this MP3 is already in the LRU. Does not fetch. */
+    getCachedPlaybackObjectUrl: (audioUrl: string) => string | null;
 };
 
 const PlaybackBlobCacheContext = createContext<PlaybackBlobCache>({
     getPlaybackObjectUrl: async () => {
         throw new Error('PlaybackBlobCacheProvider is missing');
     },
+    getCachedPlaybackObjectUrl: () => null,
 });
 
 export function PlaybackBlobCacheProvider({ children }: { children: ReactNode }) {
@@ -36,12 +39,16 @@ export function PlaybackBlobCacheProvider({ children }: { children: ReactNode })
     const orderRef = useRef<string[]>([]);
     const inflightRef = useRef<Record<string, Promise<string>>>({});
 
-    const getPlaybackObjectUrl = useCallback(async (audioUrl: string): Promise<string> => {
+    const getCachedPlaybackObjectUrl = useCallback((audioUrl: string): string | null => {
         const existing = entriesRef.current[audioUrl];
-        if (existing) {
-            touch(orderRef.current, audioUrl);
-            return existing.blobUrl;
-        }
+        if (!existing) return null;
+        touch(orderRef.current, audioUrl);
+        return existing.blobUrl;
+    }, []);
+
+    const getPlaybackObjectUrl = useCallback(async (audioUrl: string): Promise<string> => {
+        const cached = getCachedPlaybackObjectUrl(audioUrl);
+        if (cached) return cached;
 
         const inflight = inflightRef.current[audioUrl];
         if (inflight) return inflight;
@@ -79,9 +86,12 @@ export function PlaybackBlobCacheProvider({ children }: { children: ReactNode })
         } finally {
             delete inflightRef.current[audioUrl];
         }
-    }, []);
+    }, [getCachedPlaybackObjectUrl]);
 
-    const value = useMemo(() => ({ getPlaybackObjectUrl }), [getPlaybackObjectUrl]);
+    const value = useMemo(
+        () => ({ getPlaybackObjectUrl, getCachedPlaybackObjectUrl }),
+        [getPlaybackObjectUrl, getCachedPlaybackObjectUrl],
+    );
 
     return (
         <PlaybackBlobCacheContext.Provider value={value}>
