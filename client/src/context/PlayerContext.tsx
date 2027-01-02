@@ -40,7 +40,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const loadingBeatIdRef = useRef<string | null>(null);
     const loadedAudioUrlRef = useRef<string | null>(null);
     const playGenRef = useRef(0);
-    const { getPlaybackObjectUrl } = usePlaybackBlobCache();
+    const { getPlaybackObjectUrl, getCachedPlaybackObjectUrl } = usePlaybackBlobCache();
 
     const setLoading = (id: string | null) => {
         loadingBeatIdRef.current = id;
@@ -126,7 +126,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         playGenRef.current = gen;
         setCurrentBeat(beat);
         currentBeatRef.current = beat;
-        setLoading(beat.id);
 
         // Stop the previous track immediately so its card leaves the pause state.
         if (!audio.paused) {
@@ -134,17 +133,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         setIsPlaying(false);
 
+        const startWithObjectUrl = async (objectUrl: string) => {
+            if (playGenRef.current !== gen || !audioRef.current) return;
+            audio.src = objectUrl;
+            loadedAudioUrlRef.current = beat.audio;
+            audio.loop = isLoop;
+            audio.currentTime = startTime;
+            await audio.play();
+            if (playGenRef.current !== gen) return;
+            setIsPlaying(true);
+        };
+
+        const cachedUrl = getCachedPlaybackObjectUrl(beat.audio);
+        if (cachedUrl) {
+            // LRU hit: skip the spinner and start from the blob we already have.
+            if (loadingBeatIdRef.current) setLoading(null);
+            void startWithObjectUrl(cachedUrl).catch(console.error);
+            return;
+        }
+
+        setLoading(beat.id);
+
         void (async () => {
             try {
                 const objectUrl = await getPlaybackObjectUrl(beat.audio);
-                if (playGenRef.current !== gen || !audioRef.current) return;
-                audio.src = objectUrl;
-                loadedAudioUrlRef.current = beat.audio;
-                audio.loop = isLoop;
-                audio.currentTime = startTime;
-                await audio.play();
-                if (playGenRef.current !== gen) return;
-                setIsPlaying(true);
+                await startWithObjectUrl(objectUrl);
             } catch (e) {
                 console.error(e);
             } finally {
