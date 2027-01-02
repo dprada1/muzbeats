@@ -2,6 +2,7 @@ import { usePlayerBarContext } from '@/components/PlayerBar/PlayerBarContext';
 import { FaPlay, FaPause, FaStepBackward, FaStepForward } from 'react-icons/fa';
 import { FaRepeat } from "react-icons/fa6";
 import { formatTime } from '@/utils/formatTime';
+import PlayButtonGlyph from '@/components/buttons/PlayButtonGlyph';
 
 const iconButton =
     `p-1 transition no-ring cursor-pointer
@@ -13,6 +14,7 @@ export default function PlaybackControls() {
         currentTime,
         duration,
         isPlaying,
+        isLoading,
         togglePlay,
         skipPrevious,
         skipNext,
@@ -38,9 +40,17 @@ export default function PlaybackControls() {
             <button
                 onClick={togglePlay}
                 disabled={noTrackLoaded}
+                aria-label={isLoading ? 'Loading preview' : isPlaying ? 'Pause' : 'Play'}
+                aria-busy={isLoading}
                 className={iconButton}
             >
-                {isPlaying ? <FaPause size={24} /> : <FaPlay size={24} />}
+                <PlayButtonGlyph
+                    isLoading={isLoading}
+                    isPlaying={isPlaying}
+                    play={<FaPlay size={24} />}
+                    pause={<FaPause size={24} />}
+                    spinnerClassName="size-6 animate-spin"
+                />
             </button>
             <button
                 onClick={skipNext}
