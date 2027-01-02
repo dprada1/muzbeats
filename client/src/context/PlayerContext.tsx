@@ -12,6 +12,8 @@ import { usePlaybackBlobCache } from '@/context/PlaybackBlobCache';
 interface PlayerContextType {
     currentBeat: Beat | null;
     isPlaying: boolean;
+    /** Beat whose MP3 is still being fetched. Null once the blob is ready or playback is cancelled. */
+    loadingBeatId: string | null;
     audio: HTMLAudioElement | null;
     isLoop: boolean;
     play: (beat: Beat, startTime?: number) => void;
@@ -30,12 +32,20 @@ function nextPlayGen(current: number): number {
 export function PlayerProvider({ children }: { children: ReactNode }) {
     const [currentBeat, setCurrentBeat] = useState<Beat | null>(null);
     const [isPlaying, setIsPlaying] = useState(false);
+    const [loadingBeatId, setLoadingBeatId] = useState<string | null>(null);
     const [isLoop, setIsLoop] = useState(false);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const currentBeatRef = useRef<Beat | null>(null);
     const isPlayingRef = useRef(false);
+    const loadingBeatIdRef = useRef<string | null>(null);
+    const loadedAudioUrlRef = useRef<string | null>(null);
     const playGenRef = useRef(0);
     const { getPlaybackObjectUrl } = usePlaybackBlobCache();
+
+    const setLoading = (id: string | null) => {
+        loadingBeatIdRef.current = id;
+        setLoadingBeatId(id);
+    };
 
     useEffect(() => {
         currentBeatRef.current = currentBeat;
@@ -79,13 +89,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         };
     }, []);
 
+    const cancelPendingLoad = () => {
+        if (!loadingBeatIdRef.current) return;
+        playGenRef.current = nextPlayGen(playGenRef.current);
+        setLoading(null);
+    };
+
     const play = (beat: Beat, startTime: number = 0) => {
         if (!audioRef.current) return;
 
         const audio: HTMLAudioElement = audioRef.current;
-        const sameTrack: boolean = currentBeatRef.current?.audio === beat.audio;
 
-        if (sameTrack) {
+        // Second click on the same in-flight beat cancels the wait and returns to Play.
+        if (loadingBeatIdRef.current === beat.id) {
+            cancelPendingLoad();
+            audio.pause();
+            setIsPlaying(false);
+            return;
+        }
+
+        const canResume: boolean =
+            currentBeatRef.current?.audio === beat.audio &&
+            loadedAudioUrlRef.current === beat.audio &&
+            Boolean(audio.src);
+
+        if (canResume) {
             if (startTime > 0) {
                 try { audio.currentTime = startTime; } catch { /* ignore */ }
             }
@@ -98,12 +126,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         playGenRef.current = gen;
         setCurrentBeat(beat);
         currentBeatRef.current = beat;
+        setLoading(beat.id);
+
+        // Stop the previous track immediately so its card leaves the pause state.
+        if (!audio.paused) {
+            audio.pause();
+        }
+        setIsPlaying(false);
 
         void (async () => {
             try {
                 const objectUrl = await getPlaybackObjectUrl(beat.audio);
                 if (playGenRef.current !== gen || !audioRef.current) return;
                 audio.src = objectUrl;
+                loadedAudioUrlRef.current = beat.audio;
                 audio.loop = isLoop;
                 audio.currentTime = startTime;
                 await audio.play();
@@ -111,11 +147,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 setIsPlaying(true);
             } catch (e) {
                 console.error(e);
+            } finally {
+                if (playGenRef.current === gen) setLoading(null);
             }
         })();
     };
 
     const pause = () => {
+        cancelPendingLoad();
         if (audioRef.current) {
             audioRef.current.pause();
             setIsPlaying(false);
@@ -125,7 +164,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const toggle = () => {
         const beat = currentBeatRef.current;
         if (!audioRef.current || !beat) return;
-        isPlayingRef.current ? pause() : play(beat);
+        if (loadingBeatIdRef.current) {
+            pause();
+            return;
+        }
+        if (isPlayingRef.current) {
+            pause();
+            return;
+        }
+        play(beat);
     };
 
     const toggleRef = useRef(toggle);
@@ -143,6 +190,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             value={{
                 currentBeat,
                 isPlaying,
+                loadingBeatId,
                 isLoop,
                 audio: audioRef.current,
                 play,

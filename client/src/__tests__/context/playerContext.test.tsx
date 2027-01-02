@@ -76,6 +76,7 @@ describe('PlayerContext', () => {
 
         expect(result.current.currentBeat).toBeNull();
         expect(result.current.isPlaying).toBe(false);
+        expect(result.current.loadingBeatId).toBeNull();
         expect(result.current.isLoop).toBe(false);
         expect(result.current.audio).toBeNull();
     });
@@ -136,5 +137,79 @@ describe('PlayerContext', () => {
         expect(() => renderHook(() => usePlayer())).toThrow(
             'usePlayer must be used inside <PlayerProvider>'
         );
+    });
+
+    it('sets loadingBeatId while the mp3 is fetching, then clears it', async () => {
+        let finishFetch: ((value: unknown) => void) | undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockReturnValue(
+                new Promise((resolve) => {
+                    finishFetch = resolve;
+                }),
+            ),
+        );
+
+        const { result } = renderHook(() => usePlayer(), { wrapper });
+        await flushEffects();
+
+        act(() => {
+            result.current.play(beat);
+        });
+
+        expect(result.current.loadingBeatId).toBe(beat.id);
+        expect(result.current.isPlaying).toBe(false);
+        expect(result.current.currentBeat).toEqual(beat);
+
+        await act(async () => {
+            finishFetch?.({
+                ok: true,
+                blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mpeg' }),
+            });
+        });
+
+        await waitFor(() => {
+            expect(result.current.loadingBeatId).toBeNull();
+            expect(result.current.isPlaying).toBe(true);
+            expect(result.current.audio?.src).toMatch(/^blob:/);
+        });
+    });
+
+    it('pause() during a fetch cancels loading and does not start playback', async () => {
+        let finishFetch: ((value: unknown) => void) | undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockReturnValue(
+                new Promise((resolve) => {
+                    finishFetch = resolve;
+                }),
+            ),
+        );
+
+        const { result } = renderHook(() => usePlayer(), { wrapper });
+        await flushEffects();
+
+        act(() => {
+            result.current.play(beat);
+        });
+        expect(result.current.loadingBeatId).toBe(beat.id);
+
+        await act(async () => {
+            result.current.pause();
+        });
+        expect(result.current.loadingBeatId).toBeNull();
+        expect(result.current.isPlaying).toBe(false);
+
+        await act(async () => {
+            finishFetch?.({
+                ok: true,
+                blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mpeg' }),
+            });
+        });
+        await flushEffects();
+
+        expect(result.current.loadingBeatId).toBeNull();
+        expect(result.current.isPlaying).toBe(false);
+        expect(Audio.prototype.play).not.toHaveBeenCalled();
     });
 });

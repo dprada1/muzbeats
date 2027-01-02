@@ -5,6 +5,7 @@ import { usePlayer } from '@/context/PlayerContext';
 import Waveform from '@/components/Waveform';
 import AddToCartButton from '@/components/buttons/AddToCartButton';
 import { ShareBeatButton } from '@/components/buttons/ShareBeatButton';
+import PlayButtonGlyph from '@/components/buttons/PlayButtonGlyph';
 import BeatCoverImage from '@/components/BeatCoverImage';
 import { useWaveformCache } from '@/context/WaveformContext';
 
@@ -26,9 +27,10 @@ type Props = {
  * @param onWaveformReady - Optional callback after waveform load settles
  */
 export default function BeatCardStore({ beat, onWaveformReady }: Props) {
-    const { currentBeat, isPlaying, play, pause } = usePlayer();
+    const { currentBeat, isPlaying, loadingBeatId, play, pause } = usePlayer();
     const { positions } = useWaveformCache();
-    const isThisPlaying: boolean = currentBeat?.id === beat.id && isPlaying;
+    const isThisLoading: boolean = loadingBeatId === beat.id;
+    const isThisPlaying: boolean = currentBeat?.id === beat.id && isPlaying && !isThisLoading;
 
     const [isAudioAvailable, setIsAudioAvailable] = useState<boolean | null>(null);
 
@@ -38,7 +40,7 @@ export default function BeatCardStore({ beat, onWaveformReady }: Props) {
 
     const handleTogglePlay = () => {
         if (!isAudioAvailable) return;
-        if (isThisPlaying) {
+        if (isThisLoading || isThisPlaying) {
             pause();
             return;
         }
@@ -77,17 +79,26 @@ export default function BeatCardStore({ beat, onWaveformReady }: Props) {
                         aria-label={
                             !isAudioAvailable
                                 ? 'Preview unavailable'
-                                : isThisPlaying
-                                  ? 'Pause'
-                                  : 'Play'
+                                : isThisLoading
+                                  ? 'Loading preview'
+                                  : isThisPlaying
+                                    ? 'Pause'
+                                    : 'Play'
                         }
+                        aria-busy={isThisLoading}
                         className={`rounded-full w-11 h-11 sm:w-12 sm:h-12 transition no-ring min-w-11 min-h-11 flex items-center justify-center self-center ${
                             isAudioAvailable
                                 ? 'text-card-bg bg-white hover:opacity-90 cursor-pointer'
                                 : 'text-zinc-500 bg-zinc-700 cursor-not-allowed opacity-60'
                         }`}
                     >
-                        {isThisPlaying ? <FaPause /> : <FaPlay />}
+                        <PlayButtonGlyph
+                            isLoading={isThisLoading}
+                            isPlaying={isThisPlaying}
+                            play={<FaPlay />}
+                            pause={<FaPause />}
+                            spinnerClassName="size-5 animate-spin"
+                        />
                     </button>
                     <div className="min-w-0 flex-1">
                         <Waveform

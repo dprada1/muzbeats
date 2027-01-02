@@ -3,6 +3,7 @@ import { usePlayer } from '@/context/PlayerContext';
 import { useCart } from '@/context/CartContext';
 import type { Beat } from '@/types/Beat';
 import BeatCoverImage from '@/components/BeatCoverImage';
+import PlayButtonGlyph from '@/components/buttons/PlayButtonGlyph';
 
 interface Props {
     beat: Beat;
@@ -10,8 +11,9 @@ interface Props {
 
 export default function BeatCardCart({ beat }: Props) {
     const { removeFromCart } = useCart();
-    const { play, pause, isPlaying, currentBeat } = usePlayer();
-    const active = currentBeat?.id === beat.id && isPlaying;
+    const { play, pause, isPlaying, currentBeat, loadingBeatId } = usePlayer();
+    const isThisLoading = loadingBeatId === beat.id;
+    const active = currentBeat?.id === beat.id && isPlaying && !isThisLoading;
 
     return (
         <div className="w-full max-w-full overflow-hidden rounded-2xl bg-card-secondary p-3 sm:p-4
@@ -24,14 +26,21 @@ export default function BeatCardCart({ beat }: Props) {
                     className="w-full h-full rounded-xl object-cover"
                 />
                 <button
-                    aria-label={active ? 'Pause preview' : 'Play preview'}
-                    onClick={active ? pause : () => play(beat)}
+                    aria-label={isThisLoading ? 'Loading preview' : active ? 'Pause preview' : 'Play preview'}
+                    aria-busy={isThisLoading}
+                    onClick={isThisLoading || active ? pause : () => play(beat)}
                     className="absolute inset-0 grid place-items-center rounded-xl
                                bg-black/0 hover:bg-black/20 focus:bg-black/20 transition no-ring cursor-pointer"
                 >
                     <span className="grid place-items-center rounded-full p-2 bg-black/60 opacity-70
                                      hover:opacity-100 focus:opacity-100 transition">
-                        {active ? <FaPause className="text-white text-sm" /> : <FaPlay className="text-white text-sm" />}
+                        <PlayButtonGlyph
+                            isLoading={isThisLoading}
+                            isPlaying={active}
+                            play={<FaPlay className="text-white text-sm" />}
+                            pause={<FaPause className="text-white text-sm" />}
+                            spinnerClassName="size-3.5 animate-spin text-white"
+                        />
                     </span>
                 </button>
             </div>

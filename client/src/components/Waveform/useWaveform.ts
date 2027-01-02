@@ -35,7 +35,7 @@ export interface UseWaveformResult {
  * @returns {{ wrapperRef, startTime, duration, hasLoadSettled, isAudioAvailable }}
  */
 export default function useWaveform(beat: Beat, isVisible: boolean = true): UseWaveformResult {
-    const { audio, currentBeat, play } = usePlayer();
+    const { audio, currentBeat, loadingBeatId, play } = usePlayer();
     const { getWaveform, cacheWaveform, positions, saveResumePosition } = useWaveformCache();
 
     const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -49,7 +49,8 @@ export default function useWaveform(beat: Beat, isVisible: boolean = true): UseW
         setIsAudioAvailable(false);
     }, [beat.id]);
 
-    const isCurrentBeatInPlayer: boolean = currentBeat?.id === beat.id;
+    const isCurrentBeatInPlayer: boolean =
+        currentBeat?.id === beat.id && loadingBeatId !== beat.id;
     
     // Use isVisible prop (parent controls visibility via IntersectionObserver)
     // Always consider active beats visible
