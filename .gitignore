@@ -29,6 +29,8 @@ dist-ssr
 # Local analysis artifacts / venvs
 docs/audits/
 .venv-beats/
+*.heapsnapshot
+*.cpuprofile
 
 # Environment variables
 .env

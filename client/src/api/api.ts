@@ -46,6 +46,21 @@ export function getR2PublicUrl(): string {
 }
 
 /**
+ * Default cover when a beat has no art, or when the custom cover fails to load.
+ * Deployed frontends must use R2: Pages serves the SPA shell for unknown paths,
+ * and the staging/prod API image does not ship gitignored `.webp` files.
+ * Local Vite has no R2 URL, so the path stays on `/assets/images` and is proxied
+ * to the API server.
+ */
+export function getFallbackCoverUrl(): string {
+    const r2PublicUrl = getR2PublicUrl();
+    if (r2PublicUrl) {
+        return `${r2PublicUrl}/images/skimask.webp`;
+    }
+    return assetUrl('/assets/images/skimask.webp');
+}
+
+/**
  * Get the base URL for static assets (images, audio files)
  * Assets are served from the backend, so we use the same base URL as the API
  * @returns Base URL for assets
@@ -56,7 +71,7 @@ export function getAssetUrl(): string {
 
 /**
  * Build a full asset URL from a path
- * @param path - Asset path (e.g., '/assets/images/skimask.png' or 'assets/beats/mp3/beat.mp3')
+ * @param path - Asset path (e.g., '/assets/images/skimask.webp' or 'assets/beats/mp3/beat.mp3')
  *               Can also be a full URL (e.g., 'https://r2.dev/beats/mp3/beat.mp3') from R2
  * @returns Full URL to the asset
  */

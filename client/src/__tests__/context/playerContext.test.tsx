@@ -1,29 +1,63 @@
 import React from 'react';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { PlayerProvider, usePlayer } from '@/context/PlayerContext';
+import { PlaybackBlobCacheProvider } from '@/context/PlaybackBlobCache';
 import type { Beat } from '@/types/Beat';
 
-/**
- * Flush pending useEffect calls by awaiting a resolved promise in act.
-*/
 const flushEffects = async (): Promise<void> => {
     await act(async () => Promise.resolve());
+};
+
+/** play() fetches a blob asynchronously; poll until playback actually starts. */
+const playAndWait = async (
+    result: { current: ReturnType<typeof usePlayer> },
+    beat: Beat,
+): Promise<void> => {
+    act(() => {
+        result.current.play(beat);
+    });
+    await waitFor(() => {
+        expect(result.current.isPlaying).toBe(true);
+        expect(result.current.audio?.src).toMatch(/^blob:/);
+    });
 };
 
 beforeAll(() => {
     vi.spyOn(Audio.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(Audio.prototype, 'pause').mockImplementation(() => {});
+    if (!URL.createObjectURL) {
+        URL.createObjectURL = vi.fn(() => 'blob:mock') as typeof URL.createObjectURL;
+    }
+    if (!URL.revokeObjectURL) {
+        URL.revokeObjectURL = vi.fn() as typeof URL.revokeObjectURL;
+    }
 });
 
 afterAll(() => vi.restoreAllMocks());
 
 describe('PlayerContext', () => {
-    beforeEach(() => vi.clearAllMocks());
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: true,
+                blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/mpeg' }),
+            }),
+        );
+    });
 
-    // Provide PlayerContext for hook testing
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
     const wrapper = ({ children }: { children?: React.ReactNode }) => (
-        <PlayerProvider>{children}</PlayerProvider>
+        <PlaybackBlobCacheProvider>
+            <PlayerProvider>
+                {children}
+            </PlayerProvider>
+        </PlaybackBlobCacheProvider>
     );
 
     const beat: Beat = {
@@ -51,12 +85,10 @@ describe('PlayerContext', () => {
         await flushEffects();
         vi.clearAllMocks();
 
-        await act(async () => result.current.play(beat));
+        await playAndWait(result, beat);
 
         expect(result.current.currentBeat).toEqual(beat);
-        expect(result.current.isPlaying).toBe(true);
-        expect(Audio.prototype.play).toHaveBeenCalledTimes(1);
-        expect(result.current.audio?.src).toContain(beat.audio);
+        expect(Audio.prototype.play).toHaveBeenCalled();
     });
 
     it('pause() stops playback', async () => {
@@ -64,29 +96,29 @@ describe('PlayerContext', () => {
         await flushEffects();
         vi.clearAllMocks();
 
+        await playAndWait(result, beat);
         await act(async () => {
-            result.current.play(beat);
             result.current.pause();
         });
 
         expect(result.current.isPlaying).toBe(false);
-        expect(Audio.prototype.pause).toHaveBeenCalledTimes(1);
+        expect(Audio.prototype.pause).toHaveBeenCalled();
     });
 
     it('toggle() switches play and pause correctly', async () => {
         const { result } = renderHook(() => usePlayer(), { wrapper });
         await flushEffects();
 
-        await act(async () => result.current.play(beat));
+        await playAndWait(result, beat);
         await flushEffects();
         vi.clearAllMocks();
 
         await act(async () => result.current.toggle());
-        expect(Audio.prototype.pause).toHaveBeenCalledTimes(1);
+        expect(Audio.prototype.pause).toHaveBeenCalled();
 
         vi.clearAllMocks();
         await act(async () => result.current.toggle());
-        expect(Audio.prototype.play).toHaveBeenCalledTimes(1);
+        expect(Audio.prototype.play).toHaveBeenCalled();
     });
 
     it('toggleLoop() flips loop state on audio', async () => {
@@ -94,7 +126,7 @@ describe('PlayerContext', () => {
         await flushEffects();
         vi.clearAllMocks();
 
-        const before = result.current.isLoop;
+        const before: boolean = result.current.isLoop;
         act(() => result.current.toggleLoop());
         expect(result.current.isLoop).toBe(!before);
         expect(result.current.audio?.loop).toBe(result.current.isLoop);

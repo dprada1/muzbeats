@@ -40,9 +40,9 @@ function tickSync(
     // This prevents race conditions when clicking waveforms back and forth
     if (!isActiveRef.current) return;
 
-    // CRITICAL: Check if the audio source matches this beat's audio file
-    // This prevents Beat B from saving Beat A's time when switching beats
-    if (audio.src && !audio.src.endsWith(beatAudioUrl)) {
+    // Playback uses blob: object URLs; they do not end with beat.audio.
+    // isActiveRef already means this card is the playing beat.
+    if (audio.src && !audio.src.startsWith('blob:') && !audio.src.endsWith(beatAudioUrl) && !audio.src.includes(beatAudioUrl)) {
         return;
     }
 

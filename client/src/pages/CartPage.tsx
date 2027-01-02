@@ -6,8 +6,10 @@ import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import ConfirmDialog from '@/components/ui/Dialog/ConfirmDialog';
 import LazyBeatCardCart from '@/components/beatcards/cart/LazyBeatCardCart';
 import PayPalCheckoutButton from '@/components/checkout/PayPalCheckoutButton';
+import PayPalUnavailableFallback from '@/components/checkout/PayPalUnavailableFallback';
 import { apiUrl } from '@/api/api';
 import { validatedFetch, PayPalConfigSchema, type PayPalConfig } from '@/api/apiValidation';
+import type { Beat } from '@/types/Beat';
 
 export default function CartPage() {
     const { cartItems, clearCart } = useCart();
@@ -163,29 +165,14 @@ export default function CartPage() {
                             </div>
 
                             {/* PayPal Checkout */}
-                            {error ? (
-                                <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-4 mb-4">
-                                    <p className="text-red-400 text-sm font-medium">{error}</p>
-                                </div>
-                            ) : paypalClientId ? (
-                                <div className="mb-5">
-                                    <PayPalScriptProvider 
-                                        options={{ 
-                                            clientId: paypalClientId, 
-                                            currency: 'USD',
-                                            disableFunding: 'card', // Hide card button for cleaner UI
-                                        }}
-                                    >
-                                        <PayPalCheckoutButton
-                                            cartItems={cartItems}
-                                            onSuccess={handlePaymentSuccess}
-                                            onError={setError}
-                                        />
-                                    </PayPalScriptProvider>
-                                </div>
-                            ) : (
-                                <div className="text-zinc-400 text-sm py-4 text-center">Loading payment options...</div>
-                            )}
+                            <CartPayPalSlot
+                                error={error}
+                                paypalClientId={paypalClientId}
+                                cartItems={cartItems}
+                                onSuccess={handlePaymentSuccess}
+                                onError={setError}
+                                spacingClassName="mb-5"
+                            />
 
                             {/* License Agreement */}
                             <div className="text-[11px] text-zinc-500 leading-relaxed mb-3 pb-3 border-b border-zinc-800">
@@ -224,29 +211,15 @@ export default function CartPage() {
                         </div>
                         
                         {/* PayPal Checkout Mobile */}
-                        {error ? (
-                            <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-3 mb-3">
-                                <p className="text-red-400 text-xs font-medium">{error}</p>
-                            </div>
-                        ) : paypalClientId ? (
-                            <div className="mb-3">
-                                <PayPalScriptProvider 
-                                    options={{ 
-                                        clientId: paypalClientId, 
-                                        currency: 'USD',
-                                        disableFunding: 'card',
-                                    }}
-                                >
-                                    <PayPalCheckoutButton
-                                        cartItems={cartItems}
-                                        onSuccess={handlePaymentSuccess}
-                                        onError={setError}
-                                    />
-                                </PayPalScriptProvider>
-                            </div>
-                        ) : (
-                            <div className="text-zinc-400 text-xs py-3 text-center">Loading...</div>
-                        )}
+                        <CartPayPalSlot
+                            error={error}
+                            paypalClientId={paypalClientId}
+                            cartItems={cartItems}
+                            onSuccess={handlePaymentSuccess}
+                            onError={setError}
+                            spacingClassName="mb-3"
+                            compact
+                        />
 
                         {/* Footer Links */}
                         <div className="flex items-center justify-between text-[11px] pt-2 border-t border-zinc-800">
@@ -283,6 +256,70 @@ export default function CartPage() {
                     onCancel={() => setShowConfirm(false)}
                 />
             )}
+        </div>
+    );
+}
+
+interface CartPayPalSlotProps {
+    error: string | null;
+    paypalClientId: string | null;
+    cartItems: Beat[];
+    onSuccess: (orderId: string, emailSent: boolean) => void;
+    onError: (error: string) => void;
+    spacingClassName: string;
+    compact?: boolean;
+}
+
+function CartPayPalSlot({
+    error,
+    paypalClientId,
+    cartItems,
+    onSuccess,
+    onError,
+    spacingClassName,
+    compact = false,
+}: CartPayPalSlotProps) {
+    // Config/network failure: PayPal never became available.
+    if (error && !paypalClientId) {
+        return (
+            <div className={spacingClassName}>
+                <PayPalUnavailableFallback />
+            </div>
+        );
+    }
+
+    // Payment-time errors (create/capture/cancel) after the buttons already loaded.
+    if (error) {
+        return (
+            <div className={`bg-red-500/20 border border-red-500/50 rounded-lg ${compact ? 'p-3 mb-3' : 'p-4 mb-4'}`}>
+                <p className={`text-red-400 font-medium ${compact ? 'text-xs' : 'text-sm'}`}>{error}</p>
+            </div>
+        );
+    }
+
+    if (paypalClientId) {
+        return (
+            <div className={spacingClassName}>
+                <PayPalScriptProvider
+                    options={{
+                        clientId: paypalClientId,
+                        currency: 'USD',
+                        disableFunding: 'card',
+                    }}
+                >
+                    <PayPalCheckoutButton
+                        cartItems={cartItems}
+                        onSuccess={onSuccess}
+                        onError={onError}
+                    />
+                </PayPalScriptProvider>
+            </div>
+        );
+    }
+
+    return (
+        <div className={`text-zinc-400 text-center ${compact ? 'text-xs py-3' : 'text-sm py-4'}`}>
+            {compact ? 'Loading...' : 'Loading payment options...'}
         </div>
     );
 }

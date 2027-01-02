@@ -3,6 +3,7 @@ import { apiUrl } from '@/api/api';
 import type { Beat } from '@/types/Beat';
 import { validatedFetch, PayPalCreateOrderResponseSchema, PayPalCaptureOrderResponseSchema } from '@/api/apiValidation';
 import { sanitizeErrorMessage } from '@/security/errorSanitization';
+import PayPalUnavailableFallback from '@/components/checkout/PayPalUnavailableFallback';
 
 interface PayPalCheckoutButtonProps {
     cartItems: Beat[];
@@ -15,15 +16,22 @@ export default function PayPalCheckoutButton({
     onSuccess,
     onError,
 }: PayPalCheckoutButtonProps) {
-    const [{ isPending }] = usePayPalScriptReducer();
+    const [{ isPending, isRejected }] = usePayPalScriptReducer();
+
+    if (isRejected) {
+        return <PayPalUnavailableFallback />;
+    }
+
+    if (isPending) {
+        return (
+            <div className="text-zinc-400 text-sm py-4">
+                Loading PayPal...
+            </div>
+        );
+    }
 
     return (
         <>
-            {isPending && (
-                <div className="text-zinc-400 text-sm py-4">
-                    Loading PayPal...
-                </div>
-            )}
             <div className="paypal-buttons-container">
                 <PayPalButtons
                     style={{

@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS beats (
     price DECIMAL(10, 2) NOT NULL CHECK (price >= 0),
     audio_path VARCHAR(500) NOT NULL,
     cover_path VARCHAR(500) NOT NULL,
+    waveform_peaks JSONB,
+    waveform_duration REAL CHECK (waveform_duration IS NULL OR waveform_duration > 0),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );

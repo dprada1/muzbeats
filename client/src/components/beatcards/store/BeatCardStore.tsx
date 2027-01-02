@@ -29,7 +29,6 @@ export default function BeatCardStore({ beat, onWaveformReady }: Props) {
     const { currentBeat, isPlaying, play, pause } = usePlayer();
     const { positions } = useWaveformCache();
     const isThisPlaying: boolean = currentBeat?.id === beat.id && isPlaying;
-    const lastPos: number = positions[beat.id] ?? 0;
 
     const [isAudioAvailable, setIsAudioAvailable] = useState<boolean | null>(null);
 
@@ -41,9 +40,11 @@ export default function BeatCardStore({ beat, onWaveformReady }: Props) {
         if (!isAudioAvailable) return;
         if (isThisPlaying) {
             pause();
-        } else {
-            play(beat, lastPos);
+            return;
         }
+        // positions is a ref-backed map that mutates without re-rendering,
+        // so read the resume point on click rather than at render time.
+        play(beat, positions[beat.id] ?? 0);
     };
 
     return (

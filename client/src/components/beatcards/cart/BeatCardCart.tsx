@@ -27,7 +27,7 @@ export default function BeatCardCart({ beat }: Props) {
                     aria-label={active ? 'Pause preview' : 'Play preview'}
                     onClick={active ? pause : () => play(beat)}
                     className="absolute inset-0 grid place-items-center rounded-xl
-                               bg-black/0 hover:bg-black/20 focus:bg-black/20 transition cursor-pointer"
+                               bg-black/0 hover:bg-black/20 focus:bg-black/20 transition no-ring cursor-pointer"
                 >
                     <span className="grid place-items-center rounded-full p-2 bg-black/60 opacity-70
                                      hover:opacity-100 focus:opacity-100 transition">

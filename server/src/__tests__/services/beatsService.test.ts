@@ -47,6 +47,7 @@ describe('beatsService', () => {
 
             await expect(getBeatById(BEAT_ID)).resolves.toBeNull();
             expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('WHERE id = $1'), [BEAT_ID]);
+            expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('waveform_peaks'), [BEAT_ID]);
         });
 
         test('maps database row to Beat with denormalized key and cover fallback', async () => {
@@ -61,10 +62,10 @@ describe('beatsService', () => {
                 bpm: 160,
                 price: 29.99,
                 audio: 'https://cdn.example/assets/beats/mp3/test_beat.mp3',
-                cover: 'https://cdn.example/assets/images/skimask.png',
+                cover: 'https://cdn.example/assets/images/skimask.webp',
             });
             expect(getR2PublicUrl).toHaveBeenCalledWith(AUDIO_PATH);
-            expect(getR2PublicUrl).toHaveBeenCalledWith('/assets/images/skimask.png');
+            expect(getR2PublicUrl).toHaveBeenCalledWith('/assets/images/skimask.webp');
         });
 
         test('throws a wrapped error when the database query fails', async () => {
@@ -85,6 +86,22 @@ describe('beatsService', () => {
             expect(beats[0]?.key).toBe('C♯ min');
             expect(pool.query).toHaveBeenCalledWith(
                 expect.stringContaining('SELECT id, title, key, bpm, price, audio_path, cover_path FROM beats'),
+                expect.any(Array)
+            );
+        });
+
+        test('includes peaks when includePeaks is true and columns are present', async () => {
+            const peaks = [new Array(4).fill(0.5), new Array(4).fill(-0.5)];
+            vi.mocked(pool.query).mockResolvedValueOnce({
+                rows: [beatRow({ waveform_peaks: peaks, waveform_duration: 12.5 })],
+            } as never);
+
+            const beats = await getBeats(emptySearchParams, true);
+
+            expect(beats[0]?.peaks).toEqual(peaks);
+            expect(beats[0]?.duration).toBe(12.5);
+            expect(pool.query).toHaveBeenCalledWith(
+                expect.stringContaining('waveform_peaks'),
                 expect.any(Array)
             );
         });
