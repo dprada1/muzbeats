@@ -70,6 +70,13 @@ describe('PlayerContext', () => {
         cover: '/test.webp',
     };
 
+    const otherBeat: Beat = {
+        ...beat,
+        id: '2',
+        title: 'Other Beat',
+        audio: '/other.mp3',
+    };
+
     it('exposes default state', async () => {
         const { result } = renderHook(() => usePlayer(), { wrapper });
         await flushEffects();
@@ -211,5 +218,35 @@ describe('PlayerContext', () => {
         expect(result.current.loadingBeatId).toBeNull();
         expect(result.current.isPlaying).toBe(false);
         expect(Audio.prototype.play).not.toHaveBeenCalled();
+    });
+
+    it('does not set loadingBeatId when switching back to a beat already in the LRU', async () => {
+        const { result } = renderHook(() => usePlayer(), { wrapper });
+        await flushEffects();
+
+        await playAndWait(result, beat);
+        await act(async () => {
+            result.current.pause();
+        });
+        await playAndWait(result, otherBeat);
+        await act(async () => {
+            result.current.pause();
+        });
+
+        const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+        fetchMock.mockClear();
+
+        act(() => {
+            result.current.play(beat);
+        });
+
+        expect(result.current.loadingBeatId).toBeNull();
+        expect(result.current.currentBeat).toEqual(beat);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        await waitFor(() => {
+            expect(result.current.loadingBeatId).toBeNull();
+            expect(result.current.isPlaying).toBe(true);
+        });
     });
 });
